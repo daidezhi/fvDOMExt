@@ -1,0 +1,28 @@
+/*--------------------------------*- C++ -*----------------------------------*\
+| =========                 |                                                 |
+| \\      /  F ield         | OpenFOAM: The Open Source CFD Toolbox           |
+|  \\    /   O peration     | Version:  v2312                                 |
+|   \\  /    A nd           | Website:  www.openfoam.com                      |
+|    \\/     M anipulation  |                                                 |
+\*---------------------------------------------------------------------------*/
+
+// Geometry and mesh
+innerRadius         0.25;
+outerRadius         0.50;
+nx                  32;
+nr                  16;
+expansion           4;
+
+// Solid angles (48 directions)
+nPhi                2;
+nTheta              6;
+
+// Medium
+absorptivity        2.0;
+emissivity          2.0;
+
+// Boundary conditions
+innerTemperature    2000;
+outerTemperature    400;
+innerEmissivity     0.1;
+outerEmissivity     0.9;

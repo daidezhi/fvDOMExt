@@ -1,0 +1,326 @@
+/*--------------------------------*- C++ -*----------------------------------*\
+| =========                 |                                                 |
+| \\      /  F ield         | OpenFOAM: The Open Source CFD Toolbox           |
+|  \\    /   O peration     | Version:  v2312                                 |
+|   \\  /    A nd           | Website:  www.openfoam.com                      |
+|    \\/     M anipulation  |                                                 |
+\*---------------------------------------------------------------------------*/
+FoamFile
+{
+    version     2.0;
+    format      ascii;
+    class       dictionary;
+    object      blockMeshDict;
+}
+// * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * //
+
+// Read geometry/mesh parameters
+#include "./config"
+
+scale       1.0;
+verbose     no;
+
+
+// * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * *
+// Vertices
+//
+// Local block coordinate system:
+//     direction 1 : plateNormal
+//     direction 2 : transverse direction e2
+//     direction 3 : transverse direction e3
+//
+// The block dimensions are:
+//     longitudinal : separation
+//     transverse   : 0.25 * separation
+//     transverse   : 0.25 * separation
+//
+// plateOrigin is the centre of the starting face.
+//
+// The ending-face centre is:
+//     plateOrigin + separation * unit(plateNormal)
+
+vertices #codeStream
+{
+    codeInclude
+    #{
+        #include "pointField.H"
+    #};
+
+    code
+    #{
+        //---------------------------------------------------------------------
+        // Read parameters from config
+
+        const point origin(dict.get<vector>("plateOrigin"));
+        vector n(dict.get<vector>("plateNormal"));
+        const scalar L(dict.get<scalar>("separation"));
+        //---------------------------------------------------------------------
+
+        //---------------------------------------------------------------------
+        // Check and normalize plateNormal
+
+        const scalar nMag(mag(n));
+
+        if (nMag < SMALL)
+        {
+            FatalIOErrorInFunction(dict)
+                << "plateNormal cannot be (0 0 0)"
+                << exit(FatalIOError);
+        }
+
+        n /= nMag;
+        //---------------------------------------------------------------------
+
+        //---------------------------------------------------------------------
+        // Cross-section dimensions
+        //
+        // The cross-section is always a square.
+        //     crossSize = 0.25 * separation
+        //
+        // h is the half-width used to construct the vertices.
+
+        const scalar crossSize(0.25 * L);
+        const scalar h(0.5 * crossSize);
+        //---------------------------------------------------------------------
+
+        //---------------------------------------------------------------------
+        // Construct local transverse coordinate directions
+        //     n  : longitudinal direction, parallel to plateNormal
+        //     e2 : first transverse direction
+        //     e3 : second transverse direction
+        //
+        // The basis satisfies:
+        //     n x e2 = e3
+        //
+        // A reference vector is used to construct e2. If plateNormal is
+        // approximately parallel to the global z direction, the global y
+        // direction is used as the reference instead.
+
+        vector ref(0, 0, 1);
+
+        if (mag(n & ref) > 0.9)
+        {
+            ref = vector(0, 1, 0);
+        }
+
+        vector e2(ref ^ n);
+        e2 /= mag(e2);
+
+        vector e3(n ^ e2);
+        e3 /= mag(e3);
+        //---------------------------------------------------------------------
+
+        //---------------------------------------------------------------------
+        // Define starting and ending face centres
+        //     c0 : starting face centre
+        //     c1 : ending face centre
+
+        const point c0(origin);
+        const point c1(origin + L*n);
+        //---------------------------------------------------------------------
+
+        //---------------------------------------------------------------------
+        // Check mesh centre
+        //
+        // The mesh centre should be located at (0 0 0). This requires:
+        //     plateOrigin = -0.5 * separation * unit(plateNormal)
+
+        const point meshCentre(0.5 * (c0 + c1));
+
+        if (mag(meshCentre) > SMALL)
+        {
+            WarningInFunction
+                << "Mesh is not centred at (0 0 0)." << nl
+                << "Current mesh centre = " << meshCentre << nl
+                << "Current plateOrigin = " << origin << nl
+                << "Expected plateOrigin = " << -0.5*L*n << nl
+                << endl;
+        }
+        //---------------------------------------------------------------------
+
+        //---------------------------------------------------------------------
+        // Define vertices
+        //
+        // Local topology:
+        //                   e3
+        //                   ^
+        //                   |
+        //
+        //             7-------------6
+        //            /|            /|
+        //           / |           / |
+        //          4-------------5  |
+        //          |  |          |  |
+        //          |  3----------|--2
+        //          | /           | /
+        //          |/            |/
+        //          0-------------1   ---> n = plateNormal
+        //
+        // Local block directions:
+        //     0 -> 1 : n
+        //     0 -> 3 : e2
+        //     0 -> 4 : e3
+        //
+        // Therefore:
+        //     nx : always along plateNormal
+        //     ny : always along e2
+        //     ny : always along e3
+
+        pointField pts(8);
+
+        // Starting face
+        pts[0] = c0 - h*e2 - h*e3;
+        pts[3] = c0 + h*e2 - h*e3;
+        pts[4] = c0 - h*e2 + h*e3;
+        pts[7] = c0 + h*e2 + h*e3;
+
+        // Ending face
+        pts[1] = c1 - h*e2 - h*e3;
+        pts[2] = c1 + h*e2 - h*e3;
+        pts[5] = c1 - h*e2 + h*e3;
+        pts[6] = c1 + h*e2 + h*e3;
+
+
+        // Write vertices back to blockMeshDict
+        os << pts;
+        //---------------------------------------------------------------------
+    #};
+};
+// * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * *
+
+
+// * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * *
+// Blocks
+//
+// Block local directions:
+//     direction 1 : plateNormal   -> nx
+//     direction 2 : e2            -> ny
+//     direction 3 : e3            -> ny
+//
+// simpleGrading is applied only along plateNormal.
+//
+// The plateNormal direction is divided into two equal sections:
+//     first half  : expansion
+//     second half : 1/expansion
+//
+// This produces finer cells near both end faces and coarser cells
+// near the centre of the domain.
+
+blocks
+(
+    hex (0 1 2 3 4 5 6 7) ($nx $ny $ny)
+
+    simpleGrading
+    (
+        (
+            (0.5 0.5 $expansion)
+            (0.5 0.5 #eval{ 1.0/$expansion })
+        )
+        1
+        1
+    )
+);
+// * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * *
+
+
+// * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * *
+// Edges
+
+edges ();
+// * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * *
+
+
+// * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * *
+// Boundary
+//
+// left/right:
+//     The two faces normal to plateNormal.
+//
+//     left:
+//         centred at plateOrigin
+//
+//     right:
+//         centred at
+//         plateOrigin + separation * unit(plateNormal)
+//
+// top/bottom:
+//     Periodic faces in the e2 direction.
+//
+// front/back:
+//     Periodic faces in the e3 direction.
+
+boundary
+(
+    // Starting face
+    left
+    {
+        type wall;
+
+        faces
+        (
+            (0 4 7 3)
+        );
+    }
+
+    // Ending face
+    right
+    {
+        type wall;
+
+        faces
+        (
+            (2 6 5 1)
+        );
+    }
+
+     // Positive e2 face
+    top
+    {
+        type            cyclic;
+        neighbourPatch  bottom;
+
+        faces
+        (
+            (3 7 6 2)
+        );
+    }
+
+     // Negative e2 face
+    bottom
+    {
+        type            cyclic;
+        neighbourPatch  top;
+
+        faces
+        (
+            (1 5 4 0)
+        );
+    }
+
+    // Positive e3 face
+    front
+    {
+        type            cyclic;
+        neighbourPatch  back;
+
+        faces
+        (
+            (4 5 6 7)
+        );
+    }
+
+    // Negative e3 face
+    back
+    {
+        type            cyclic;
+        neighbourPatch  front;
+
+        faces
+        (
+            (0 3 2 1)
+        );
+    }
+);
+// * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * *
+
+// ************************************************************************* //

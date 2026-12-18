@@ -1,0 +1,30 @@
+#!/bin/bash
+# Run from fvDOMExt top-level directory only
+cd "${0%/*}" || exit
+wmake -check-dir "$WM_PROJECT_USER_DIR/modules/fvDOMExt" 2>/dev/null || {
+    echo "Error (${0##*/}) : not located in \$WM_PROJECT_USER_DIR/modules/fvDOMExt"
+    echo "    Check your OpenFOAM environment and installation"
+    exit 1
+}
+#------------------------------------------------------------------------------
+
+wclean fvDOMBenchmarkFoam
+
+
+# Restore original fvDOM if backup exists
+RAD_SRC_DIR=${WM_PROJECT_DIR}/src/thermophysicalModels/radiation
+RAD_MODELS_SRC=${RAD_SRC_DIR}/radiationModels
+DOM_DIR=${RAD_MODELS_SRC}/fvDOM/fvDOM
+DOM_BACK_DIR=${RAD_MODELS_SRC}/fvDOM/fvDOM_back_for_fvDOMExt
+
+if [ -d "${DOM_BACK_DIR}" ]; then
+    echo
+    echo " >> Restoring original fvDOM"
+
+    rm -rf "${DOM_DIR}"
+    mv "${DOM_BACK_DIR}" "${DOM_DIR}"
+
+    echo -n " >> " && wclean libso "${RAD_SRC_DIR}" && wmake libso "${RAD_SRC_DIR}"
+fi
+
+#------------------------------------------------------------------------------

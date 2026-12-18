@@ -1,0 +1,230 @@
+/*--------------------------------*- C++ -*----------------------------------*\
+| =========                 |                                                 |
+| \\      /  F ield         | OpenFOAM: The Open Source CFD Toolbox           |
+|  \\    /   O peration     | Version:  v2312                                 |
+|   \\  /    A nd           | Website:  www.openfoam.com                      |
+|    \\/     M anipulation  |                                                 |
+\*---------------------------------------------------------------------------*/
+FoamFile
+{
+    version     2.0;
+    format      ascii;
+    class       dictionary;
+    object      blockMeshDict;
+}
+// * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * //
+
+// Read geometry/mesh parameters
+#include "./config"
+
+scale       1.0;
+verbose     no;
+
+
+// Divisions in x/y/z and radial directions. Can be unequal.
+ny          $nx;
+nz          $nx;
+
+
+geometry
+{
+    innerSphere
+    {
+        type    sphere;
+        origin  (0 0 0);
+        radius  $innerRadius;
+    }
+
+    outerSphere
+    {
+        type    sphere;
+        origin  (0 0 0);
+        radius  $outerRadius;
+    }
+}
+
+
+vi   #eval{ sqrt($innerRadius/3) }; // Inner box size
+vo   #eval{ sqrt($outerRadius/3) }; // Outer box size (approximate)
+
+vertices
+(
+    // Inner points
+    project (-$vi -$vi -$vi) (innerSphere)
+    project ( $vi -$vi -$vi) (innerSphere)
+    project ( $vi  $vi -$vi) (innerSphere)
+    project (-$vi  $vi -$vi) (innerSphere)
+    project (-$vi -$vi  $vi) (innerSphere)
+    project ( $vi -$vi  $vi) (innerSphere)
+    project ( $vi  $vi  $vi) (innerSphere)
+    project (-$vi  $vi  $vi) (innerSphere)
+
+    // Outer points
+    project (-$vo -$vo -$vo) (outerSphere)
+    project ( $vo -$vo -$vo) (outerSphere)
+    project ( $vo  $vo -$vo) (outerSphere)
+    project (-$vo  $vo -$vo) (outerSphere)
+    project (-$vo -$vo  $vo) (outerSphere)
+    project ( $vo -$vo  $vo) (outerSphere)
+    project ( $vo  $vo  $vo) (outerSphere)
+    project (-$vo  $vo  $vo) (outerSphere)
+);
+
+
+blocks
+(
+    // x-min
+    hex ( 8  0  3 11 12  4  7 15) ($nr $ny $nz)
+    simpleGrading
+    (
+        (
+            (0.5 0.5 $expansion)
+            (0.5 0.5 #eval{ 1.0/$expansion })
+        )
+        1
+        1
+    )
+
+    // x-max
+    hex ( 1  9 10  2  5 13 14  6) ($nr $ny $nz)
+    simpleGrading
+    (
+        (
+            (0.5 0.5 $expansion)
+            (0.5 0.5 #eval{ 1.0/$expansion })
+        )
+        1
+        1
+    )
+
+
+    // y-min
+    hex ( 8  9  1  0 12 13  5  4) ($nx $nr $nz)
+    simpleGrading
+    (
+        1
+        (
+            (0.5 0.5 $expansion)
+            (0.5 0.5 #eval{ 1.0/$expansion })
+        )
+        1
+    )
+
+    // y-max
+    hex ( 3  2 10 11  7  6 14 15) ($nx $nr $nz)
+    simpleGrading
+    (
+        1
+        (
+            (0.5 0.5 $expansion)
+            (0.5 0.5 #eval{ 1.0/$expansion })
+        )
+        1
+    )
+
+    // z-min
+    hex ( 8  9 10 11  0  1  2  3) ($nx $ny $nr)
+    simpleGrading
+    (
+        1
+        1
+        (
+            (0.5 0.5 $expansion)
+            (0.5 0.5 #eval{ 1.0/$expansion })
+        )
+    )
+
+    // z-max
+    hex ( 4  5  6  7 12 13 14 15) ($nx $ny $nr)
+    simpleGrading
+    (
+        1
+        1
+        (
+            (0.5 0.5 $expansion)
+            (0.5 0.5 #eval{ 1.0/$expansion })
+        )
+    )
+);
+
+
+edges
+(
+    project 0 1 (innerSphere)
+    project 2 3 (innerSphere)
+    project 6 7 (innerSphere)
+    project 4 5 (innerSphere)
+    project 0 3 (innerSphere)
+    project 1 2 (innerSphere)
+    project 5 6 (innerSphere)
+    project 4 7 (innerSphere)
+    project 0 4 (innerSphere)
+    project 1 5 (innerSphere)
+    project 2 6 (innerSphere)
+    project 3 7 (innerSphere)
+
+    project  8  9 (outerSphere)
+    project 10 11 (outerSphere)
+    project 14 15 (outerSphere)
+    project 12 13 (outerSphere)
+    project  8 11 (outerSphere)
+    project  9 10 (outerSphere)
+    project 13 14 (outerSphere)
+    project 12 15 (outerSphere)
+    project  8 12 (outerSphere)
+    project  9 13 (outerSphere)
+    project 10 14 (outerSphere)
+    project 11 15 (outerSphere)
+);
+
+
+faces
+(
+    project (0 3 7 4) innerSphere
+    project (1 5 6 2) innerSphere
+    project (1 0 4 5) innerSphere
+    project (2 6 7 3) innerSphere
+    project (1 2 3 0) innerSphere
+    project (4 7 6 5) innerSphere
+
+    project ( 8 12 15 11) outerSphere
+    project ( 9 10 14 13) outerSphere
+    project ( 8  9 13 12) outerSphere
+    project (10 11 15 14) outerSphere
+    project ( 8 11 10  9) outerSphere
+    project (12 13 14 15) outerSphere
+);
+
+
+boundary
+(
+    innerSphere
+    {
+        type wall;
+        faces
+        (
+            (0 3 7 4)
+            (1 5 6 2)
+            (1 0 4 5)
+            (2 6 7 3)
+            (1 2 3 0)
+            (4 7 6 5)
+        );
+    }
+
+    outerSphere
+    {
+        type wall;
+        faces
+        (
+            ( 8 12 15 11)
+            ( 9 10 14 13)
+            ( 8  9 13 12)
+            (10 11 15 14)
+            ( 8 11 10  9)
+            (12 13 14 15)
+        );
+    }
+);
+
+// ************************************************************************* //

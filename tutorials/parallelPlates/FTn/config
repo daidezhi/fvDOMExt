@@ -1,0 +1,36 @@
+/*--------------------------------*- C++ -*----------------------------------*\
+| =========                 |                                                 |
+| \\      /  F ield         | OpenFOAM: The Open Source CFD Toolbox           |
+|  \\    /   O peration     | Version:  v2312                                 |
+|   \\  /    A nd           | Website:  www.openfoam.com                      |
+|    \\/     M anipulation  |                                                 |
+\*---------------------------------------------------------------------------*/
+
+// Geometry
+plateNormal         (1 0 0);
+separation          1.0;
+
+// Update $plateOrigin so that the mesh centre is always at (0 0 0)
+plateOrigin         #eval
+{
+    (-0.5 * $separation)
+  * ($[(vector) plateNormal] / mag($[(vector) plateNormal]))
+};
+
+// Mesh controls
+nx                  40;
+ny                  6;
+expansion           3;
+
+// Solid angles (48 directions)
+nPhi                -1;
+nTheta              6;
+
+// Medium
+absorptivity        1.0;
+emissivity          1.0;
+
+// Boundary conditions
+wallTemperature     500;
+mediumTemperature   1500;
+wallEmissivity      0.5;

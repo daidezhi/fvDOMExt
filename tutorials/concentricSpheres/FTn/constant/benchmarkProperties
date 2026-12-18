@@ -1,0 +1,32 @@
+/*--------------------------------*- C++ -*----------------------------------*\
+| =========                 |                                                 |
+| \\      /  F ield         | OpenFOAM: The Open Source CFD Toolbox           |
+|  \\    /   O peration     | Version:  v2312                                 |
+|   \\  /    A nd           | Website:  www.openfoam.com                      |
+|    \\/     M anipulation  |                                                 |
+\*---------------------------------------------------------------------------*/
+FoamFile
+{
+    version     2.0;
+    format      ascii;
+    class       dictionary;
+    location    "constant";
+    object      benchmarkProperties;
+}
+// * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * //
+
+#include "./config"
+
+benchmarkType concentricSpheres; // parallelPlates or concentricSpheres
+
+concentricSpheresCoeffs
+{
+    centre              (0 0 0);
+    innerRadius         $innerRadius;
+    outerRadius         $outerRadius;
+
+    innerTemperature    $innerTemperature;
+    outerTemperature    $outerTemperature;
+    innerEmissivity     $innerEmissivity;
+    outerEmissivity     $outerEmissivity;
+}

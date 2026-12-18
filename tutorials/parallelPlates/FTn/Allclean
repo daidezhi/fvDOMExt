@@ -1,0 +1,12 @@
+#!/bin/sh
+cd "${0%/*}" || exit                                # Run from this directory
+. ${WM_PROJECT_DIR:?}/bin/tools/CleanFunctions      # Tutorial clean functions
+#------------------------------------------------------------------------------
+
+rm -rf postProcessing [1-9]* *.csv log.* *.foam
+
+rm -rf constant/polyMesh
+
+rm -rf dynamicCode
+
+#------------------------------------------------------------------------------
